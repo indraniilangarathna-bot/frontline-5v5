@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Frontline 5v5</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:system-ui,Arial}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:#101820cc;border:1px solid #ffffff33;border-radius:12px;padding:9px 12px;backdrop-filter:blur(6px)}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#status{font-size:13px}#score{font-weight:800;font-size:20px}
+#help{position:absolute;left:10px;bottom:10px;max-width:250px;font-size:12px;color:#dce6ed}
+#overlay{position:fixed;inset:0;background:#071018eF;display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}
+#card{width:min(440px,100%);background:#172530;border:1px solid #ffffff30;border-radius:18px;padding:22px;box-shadow:0 18px 70px #0009}
+h1{font-size:26px;margin:0 0 6px}p{color:#c6d2da;line-height:1.45;font-size:14px}
+input,button{width:100%;padding:13px;border-radius:10px;border:1px solid #ffffff35;background:#0d1820;color:white;font-size:16px;margin-top:9px}
+button{background:#187b57;border:0;font-weight:700}button.secondary{background:#344956}
+#mobile{position:fixed;inset:0;pointer-events:none;display:none}
+#stick{position:absolute;left:22px;bottom:30px;width:126px;height:126px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;pointer-events:auto;touch-action:none}
+#nub{position:absolute;left:38px;top:38px;width:46px;height:46px;border-radius:50%;background:#ffffff88}
+#tag{position:absolute;right:22px;bottom:48px;width:92px;height:92px;border-radius:50%;background:#1c9bdbcc;border:2px solid #fff;pointer-events:auto;touch-action:manipulation;font-weight:800}
+#look{position:absolute;right:0;top:20%;width:48%;height:55%;pointer-events:auto;touch-action:none}
+.small{font-size:11px;color:#aab9c4}
+@media(pointer:coarse){#mobile{display:block}#help{bottom:165px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="top"><div class="panel"><div id="score">RED 0 : 0 BLUE</div><div id="status">Connecting…</div></div><div class="panel" id="players">Players: 0/10</div></div>
+ <div id="help" class="panel">Mission: collect the glowing objective and bring it to your team's base. Avoid the other team. Desktop: WASD + mouse. Mobile: joystick + drag to look.</div>
+</div>
+<div id="mobile"><div id="stick"><div id="nub"></div></div><div id="look"></div><button id="tag">TAG</button></div>
+<div id="overlay"><div id="card">
+<h1>FRONTLINE 5v5</h1><div class="small">A browser-based team objective prototype</div>
+<p>Join a room with up to 10 players. Red and Blue teams compete to collect the glowing beacon and return it to their base.</p>
+<input id="name" maxlength="16" placeholder="Your player name" value="Player">
+<input id="room" maxlength="20" placeholder="Room code" value="JUNGLE">
+<button id="join">JOIN ONLINE MATCH</button>
+<p class="small">The online server must be running. For a solo preview, use the local demo button.</p>
+<button class="secondary" id="solo">PLAY SOLO PREVIEW</button>
+</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.querySelector('#game'), overlay=document.querySelector('#overlay');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bb5a5); scene.fog=new THREE.Fog(0x9bb5a5,28,90);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xddeeff,0x45523d,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(15,30,10);scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.9});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x526b48));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
+const grid=new THREE.GridHelper(100,50,0x81947b,0x657b60);grid.position.y=-.06;scene.add(grid);
+function box(x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);scene.add(m);return m}
+for(let i=0;i<18;i++){let x=(Math.random()-.5)*78,z=(Math.random()-.5)*78;if(Math.abs(x)<9&&Math.abs(z)<9)continue;
+ box(x,.65,z,1.1,1.3,1.1,0x34523b);box(x,.35,z,1.8,.25,1.8,0x4b4936);}
+box(-19,1,0,5,2,5,0x465c70);box(19,1,0,5,2,5,0x70484a);
+const beacon=new THREE.Mesh(new THREE.IcosahedronGeometry(.65,1),new THREE.MeshStandardMaterial({color:0x48eaff,emissive:0x1388aa,emissiveIntensity:2}));beacon.position.set(0,1.4,0);scene.add(beacon);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.07,8,40),new THREE.MeshBasicMaterial({color:0x7af4ff}));ring.rotation.x=Math.PI/2;ring.position.y=.15;scene.add(ring);
+const me={id:'local',x:0,z:8,yaw:0,pitch:0,team:'RED',score:0};let players=new Map(), ws=null, online=false, joined=false, lastSend=0;
+const avatarGeo=new THREE.CapsuleGeometry(.42,.8,4,8);
+function makeAvatar(team){let o=new THREE.Mesh(avatarGeo,mat(team==='RED'?0xe65a50:0x4d9fe8));scene.add(o);return o}
+function updateRemote(list){const ids=new Set();for(const p of list){if(p.id===me.id)continue;ids.add(p.id);let a=players.get(p.id);if(!a){a={mesh:makeAvatar(p.team),team:p.team};players.set(p.id,a)}a.mesh.position.set(p.x,.85,p.z);a.mesh.material.color.set(p.team==='RED'?0xe65a50:0x4d9fe8)}
+for(const [id,a] of players)if(!ids.has(id)){scene.remove(a.mesh);players.delete(id)}}
+const meMesh=makeAvatar('RED');meMesh.position.set(me.x,.85,me.z);
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joy={x:0,y:0}, look={x:0,y:0}, pointer=false, prev={x:0,y:0};
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);pointer=true;moveJoy(e)});
+stick.addEventListener('pointermove',e=>{if(pointer)moveJoy(e)});stick.addEventListener('pointerup',()=>{pointer=false;joy={x:0,y:0};nub.style.transform='translate(0,0)'});
+function moveJoy(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy),k=Math.min(1,52/(d||1));joy={x:dx*k/52,y:dy*k/52};nub.style.transform=`translate(${joy.x*40}px,${joy.y*40}px)`}
+const lookEl=document.querySelector('#look');let looking=false;
+lookEl.addEventListener('pointerdown',e=>{looking=true;prev={x:e.clientX,y:e.clientY};lookEl.setPointerCapture(e.pointerId)});
+lookEl.addEventListener('pointermove',e=>{if(looking){me.yaw-=(e.clientX-prev.x)*.006;me.pitch=Math.max(-.6,Math.min(.6,me.pitch-(e.clientY-prev.y)*.004));prev={x:e.clientX,y:e.clientY}}});
+lookEl.addEventListener('pointerup',()=>looking=false);
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){me.yaw-=e.movementX*.0025;me.pitch=Math.max(-.6,Math.min(.6,me.pitch-e.movementY*.002))}});
+renderer.domElement.addEventListener('click',()=>{if(!matchMedia('(pointer:coarse)').matches)renderer.domElement.requestPointerLock?.()});
+document.querySelector('#tag').addEventListener('click',()=>sendTag());
+function sendTag(){if(online&&ws?.readyState===1)ws.send(JSON.stringify({type:'tag'}));else document.querySelector('#status').textContent='Solo preview: online tagging needs a room server.'}
+function joinOnline(){let host=location.hostname, url=(location.protocol==='https:'?'wss://':'ws://')+host+':8080';try{ws=new WebSocket(url)}catch(e){alert('Could not connect. Start the server and open this page from its hosted address.');return}
+ws.onopen=()=>ws.send(JSON.stringify({type:'join',name:document.querySelector('#name').value||'Player',room:document.querySelector('#room').value||'JUNGLE'}));
+ws.onmessage=e=>{let d=JSON.parse(e.data);if(d.type==='welcome'){me.id=d.id;me.team=d.team;me.x=d.x;me.z=d.z;meMesh.material.color.set(me.team==='RED'?0xe65a50:0x4d9fe8);joined=true;overlay.style.display='none';document.querySelector('#status').textContent='Online • '+d.room+' • '+me.team}
+if(d.type==='state'){updateRemote(d.players);beacon.position.set(d.beacon.x,1.4,d.beacon.z);document.querySelector('#score').textContent=`RED ${d.score.RED} : ${d.score.BLUE} BLUE`;document.querySelector('#players').textContent=`Players: ${d.players.length}/10`}
+if(d.type==='notice')document.querySelector('#status').textContent=d.message};
+ws.onclose=()=>{if(online)document.querySelector('#status').textContent='Disconnected from server'};online=true;}
+document.querySelector('#join').onclick=joinOnline;
+document.querySelector('#solo').onclick=()=>{overlay.style.display='none';document.querySelector('#status').textContent='Solo preview • local practice';me.id='local';me.team='RED';meMesh.material.color.set(0xe65a50);for(let i=0;i<4;i++){let a=makeAvatar(i%2?'BLUE':'RED');a.position.set((Math.random()-.5)*22,.85,(Math.random()-.5)*22);}};
+function tick(t){requestAnimationFrame(tick);let dt=Math.min(.04,(t-(tick.last||t))/1000);tick.last=t;
+let f=(keys.w?1:0)-(keys.s?1:0)-joy.y, side=(keys.d?1:0)-(keys.a?1:0)+joy.x;
+let len=Math.hypot(f,side)||1;f/=len;side/=len;let speed=7*dt;
+me.x+=(-Math.sin(me.yaw)*f+Math.cos(me.yaw)*side)*speed;me.z+=(-Math.cos(me.yaw)*f-Math.sin(me.yaw)*side)*speed;
+me.x=Math.max(-46,Math.min(46,me.x));me.z=Math.max(-46,Math.min(46,me.z));
+meMesh.position.set(me.x,.85,me.z);meMesh.rotation.y=me.yaw;
+let target=new THREE.Vector3(me.x,1.25,me.z);let dir=new THREE.Vector3(-Math.sin(me.yaw)*Math.cos(me.pitch),Math.sin(me.pitch),-Math.cos(me.yaw)*Math.cos(me.pitch));
+camera.position.set(me.x,2.25,me.z);camera.lookAt(camera.position.clone().add(dir.multiplyScalar(8)));
+beacon.rotation.y+=dt*.8;ring.rotation.z+=dt*.5;
+if(online&&ws?.readyState===1&&t-lastSend>70){ws.send(JSON.stringify({type:'move',x:me.x,z:me.z,yaw:me.yaw}));lastSend=t}
+renderer.render(scene,camera)}
+requestAnimationFrame(tick);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
