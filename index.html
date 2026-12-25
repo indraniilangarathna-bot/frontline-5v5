@@ -78,7 +78,9 @@ addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domEl
 renderer.domElement.addEventListener('click',()=>{if(!matchMedia('(pointer:coarse)').matches)renderer.domElement.requestPointerLock?.()});
 document.querySelector('#tag').addEventListener('click',()=>sendTag());
 function sendTag(){if(online&&ws?.readyState===1)ws.send(JSON.stringify({type:'tag'}));else document.querySelector('#status').textContent='Solo preview: online tagging needs a room server.'}
-function joinOnline(){let host=location.hostname, url=(location.protocol==='https:'?'wss://':'ws://')+host+':8080';try{ws=new WebSocket(url)}catch(e){alert('Could not connect. Start the server and open this page from its hosted address.');return}
+function joinOnline(){let url=new URLSearchParams(location.search).get('server');
+if(!url){alert('Online server is not configured yet. Use PLAY SOLO PREVIEW, or add ?server=wss://YOUR-SERVER-HOST to this page URL after deploying the server.');return}
+try{ws=new WebSocket(url)}catch(e){alert('Could not connect. Check the online server URL.');return}
 ws.onopen=()=>ws.send(JSON.stringify({type:'join',name:document.querySelector('#name').value||'Player',room:document.querySelector('#room').value||'JUNGLE'}));
 ws.onmessage=e=>{let d=JSON.parse(e.data);if(d.type==='welcome'){me.id=d.id;me.team=d.team;me.x=d.x;me.z=d.z;meMesh.material.color.set(me.team==='RED'?0xe65a50:0x4d9fe8);joined=true;overlay.style.display='none';document.querySelector('#status').textContent='Online • '+d.room+' • '+me.team}
 if(d.type==='state'){updateRemote(d.players);beacon.position.set(d.beacon.x,1.4,d.beacon.z);document.querySelector('#score').textContent=`RED ${d.score.RED} : ${d.score.BLUE} BLUE`;document.querySelector('#players').textContent=`Players: ${d.players.length}/10`}
